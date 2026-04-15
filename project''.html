@@ -1,0 +1,237 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Expected Grade Calculator</title>
+    <style>
+        body { font-family: Arial, sans-serif; margin: 20px; }
+        h2, h3, h4 { margin-bottom: 5px; }
+        input, select { margin-bottom: 10px; }
+        .category, .subcategory { margin-left: 20px; margin-bottom: 15px; }
+        .impossible { color: red; font-weight: bold; }
+        .achieved { color:green; font-weight: bold;}
+        .possible { color: yellowgreen; font-weight: bold; }
+        button.toggleBtn { margin-left: 10px; }
+        .subcategories {
+            margin-left: 20px;
+            border-left: 2px solid #ccc;
+            padding-left: 10px;
+            display: none;
+        }
+    </style>
+</head>
+<body>
+
+<h2>Expected Grade Calculator</h2>
+
+Course Name:
+<input type="text" id="courseName"><br><br>
+
+Number of Categories:
+<input type="number" id="numCategories" min="1">
+<button onclick="generateCategories()">Generate Categories</button>
+
+<form id="categoriesForm"></form>
+
+<br>
+Target Percentage:
+<input type="number" id="target" min="0" max="100"><br><br>
+
+<button onclick="calculate()">Calculate</button>
+
+<div id="result"></div>
+
+<script>
+function generateCategories() {
+    const form = document.getElementById("categoriesForm");
+    form.innerHTML = "";
+
+    const n = parseInt(document.getElementById("numCategories").value);
+
+    if (isNaN(n) || n <= 0) return;
+
+    for (let i = 1; i <= n; i++) {
+        const catDiv = document.createElement("div");
+        catDiv.className = "category";
+
+        catDiv.innerHTML = `
+            <h3>
+                Category ${i}:
+                <input type="text" class="catName" placeholder="Category Name">
+            </h3>
+
+            Weight (% of total):
+            <input type="number" class="catWeight"><br>
+
+            Has Subcategories?
+            <select class="hasSubcat" onchange="toggleSubcategoryFields(this)">
+                <option value="no">No</option>
+                <option value="yes">Yes</option>
+            </select>
+
+            <div class="subcategories"></div>
+        `;
+
+        form.appendChild(catDiv);
+
+const select = catDiv.querySelector(".hasSubcat");
+toggleSubcategoryFields(select);
+    }
+}
+
+function toggleSubcategoryFields(select) {
+    const subDiv = select.parentElement.querySelector(".subcategories");
+    subDiv.innerHTML = "";
+
+    if (select.value === "yes") {
+        let numSub = parseInt(prompt("Enter number of subcategories:"));
+
+        if (isNaN(numSub) || numSub <= 0) return;
+
+        for (let j = 1; j <= numSub; j++) {
+            subDiv.innerHTML += `
+                <div class="subcategory">
+                    <h4>Subcategory ${j}</h4>
+                    Name: <input type="text" class="subName"><br>
+                    Full Marks: <input type="number" class="subFull"><br>
+                    Marks Obtained: <input type="number" class="subObtained"><br>
+                </div>
+            `;
+        }
+
+        subDiv.style.display = "block";
+
+        let h3 = select.parentElement.querySelector("h3");
+        if (!h3.querySelector(".toggleBtn")) {
+            const btn = document.createElement("button");
+            btn.type = "button";
+            btn.className = "toggleBtn";
+            btn.textContent = "-";
+
+            btn.onclick = function () {
+                if (subDiv.style.display === "none") {
+                    subDiv.style.display = "block";
+                    btn.textContent = "-";
+                } else {
+                    subDiv.style.display = "none";
+                    btn.textContent = "+";
+                }
+            };
+
+            h3.appendChild(btn);
+        }
+
+    } else {
+
+        subDiv.innerHTML = `
+            Marks Obtained:
+            <input type="number" class="catObtained"><br>
+
+            Full Marks:
+            <input type="number" class="catFull"><br>
+        `;
+
+        subDiv.style.display = "block";
+
+        let btn = select.parentElement.querySelector(".toggleBtn");
+        if (btn) btn.remove();
+    }
+}
+
+function calculate() {
+    const resultDiv = document.getElementById("result");
+    const target = parseFloat(document.getElementById("target").value) || 0;
+
+    const categories = document.querySelectorAll(".category");
+
+    let currentScore = 0;
+    let remainingWeight = 0;
+    let totalWeight = 0;
+
+    categories.forEach(cat => {
+        const catWeight = parseFloat(cat.querySelector(".catWeight").value) || 0;
+        totalWeight += catWeight;
+
+        const hasSub = cat.querySelector(".hasSubcat").value;
+
+        if (hasSub === "yes") {
+            const subcats = cat.querySelectorAll(".subcategory");
+
+            let totalSubFull = 0;
+
+            subcats.forEach(sub => {
+                totalSubFull += parseFloat(sub.querySelector(".subFull").value) || 0;
+            });
+
+            if (totalSubFull === 0) return;
+
+            subcats.forEach(sub => {
+                const subFull = parseFloat(sub.querySelector(".subFull").value) || 0;
+                const subObt = parseFloat(sub.querySelector(".subObtained").value);
+
+                if (subFull === 0) return;
+
+                const subContribution = catWeight * (subFull / totalSubFull);
+
+                if (!isNaN(subObt)) {
+                    currentScore += subContribution * (subObt / subFull);
+                } else {
+                    remainingWeight += subContribution;
+                }
+            });
+
+        }
+
+        else {
+            const fullInput = cat.querySelector(".catFull");
+            const obtainedInput = cat.querySelector(".catObtained");
+
+            if (!fullInput || !obtainedInput) return;
+
+            const full = parseFloat(fullInput.value) || 0;
+            const obtained = parseFloat(obtainedInput.value);
+
+            if (!isNaN(obtained) && full > 0) {
+                currentScore += catWeight * (obtained / full);
+            } else {
+                remainingWeight += catWeight;
+            }
+        }
+    });
+
+    if (Math.abs(totalWeight - 100) > 0.01) {
+        resultDiv.innerHTML = "Total category weights must sum to 100%";
+        return;
+    }
+
+    let output = `Current Percentage: ${currentScore.toFixed(2)}%<br>`;
+
+    const maxPossible = currentScore + remainingWeight;
+
+    if (target > maxPossible) {
+        output += `<span class="impossible">
+            Target of ${target}% is impossible!
+        </span>`;
+    } else if (target <= currentScore && target>0) {
+        output += `<span class="achieved">
+            Target of ${target}% is already achieved!
+            </span>`;
+    } else if (target == 0) {
+        output += `<span class="no_target">
+            Please enter your target!
+            </span>`;
+    } else {
+        const required = remainingWeight > 0
+            ? ((target - currentScore))
+            : 0;
+
+        output += `<span class="possible">
+            You need in total ${required.toFixed(2)}% in remaining assessments
+        </span>`;
+    }
+
+    resultDiv.innerHTML = output;
+}
+</script>
+
+</body>
+</html>
